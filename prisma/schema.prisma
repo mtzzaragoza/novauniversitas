@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Campus {
+  id        Int      @id @default(autoincrement())
+  nombre    String   @unique
+  createdAt DateTime @default(now())
+
+  usuarios          User[]
+  serviciosEscolares ServiciosEscolares[]
+  asignacionesSala  AsignacionSala[]
+}
+
+model Carrera {
+  id              Int      @id @default(autoincrement())
+  nombre          String   @unique
+  jefaturaCorreo  String
+  jefaturaNombre  String
+  createdAt       DateTime @default(now())
+
+  usuarios  User[]
+  clases    Clase[]
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  nombre        String    @default("")
+  rol           Rol       @default(ASISTENTE)
+  activo        Boolean   @default(true)
+  campusId      Int?
+  carreraId     Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  campus   Campus?  @relation(fields: [campusId], references: [id])
+  carrera  Carrera? @relation(fields: [carreraId], references: [id])
+
+  clasesComoTitular  Clase[]          @relation("TitularClase")
+  asignacionesSala   AsignacionSala[]
+  solicitudes        Solicitud[]
+
+  // NextAuth
+  accounts Account[]
+  sessions Session[]
+
+  @@map("usuarios")
+}
+
+model Clase {
+  id         Int    @id @default(autoincrement())
+  materia    String
+  carreraId  Int
+  semestre   String
+  diaSemana  String // lunes, martes, miercoles, jueves, viernes
+  horaInicio String // "08:00"
+  horaFin    String // "09:00"
+  titularId  Int?
+  esPresencial Boolean @default(false)
+  createdAt  DateTime @default(now())
+
+  carrera   Carrera          @relation(fields: [carreraId], references: [id])
+  titular   User?         @relation("TitularClase", fields: [titularId], references: [id])
+  asistentes AsignacionSala[]
+
+  @@unique([materia, carreraId, diaSemana, horaInicio])
+}
+
+model AsignacionSala {
+  id          Int    @id @default(autoincrement())
+  claseId     Int
+  asistenteId Int
+  campusId    Int
+  posicion    Int    // 1=SanJacinto, 2=Juxtlahuaca, 3=Nopala
+  codigoSala  String // A4E2, A3, Bibl-01, etc.
+
+  clase     Clase   @relation(fields: [claseId], references: [id])
+  asistente User @relation(fields: [asistenteId], references: [id])
+  campus    Campus  @relation(fields: [campusId], references: [id])
+
+  @@unique([claseId, asistenteId])
+}
+
+model ServiciosEscolares {
+  id       Int    @id @default(autoincrement())
+  nombre   String
+  correo   String
+  campusId Int
+  activo   Boolean @default(true)
+
+  campus Campus @relation(fields: [campusId], references: [id])
+}
+
+model ReceptorFijo {
+  id     Int          @id @default(autoincrement())
+  nombre String
+  correo String
+  tipo   TipoReceptor
+  activo Boolean      @default(true)
+}
+
+model Solicitud {
+  id             Int          @id @default(autoincrement())
+  solicitanteId  Int
+  tipo           TipoPermiso
+  fechaInicio    DateTime
+  fechaFin       DateTime
+  todoElDia      Boolean      @default(true)
+  horaInicio     String?      // "08:00"
+  horaFin        String?      // "10:00"
+  justificacion  String
+  clasesJson     String       // JSON con las clases detectadas
+  correosJson    String       // JSON con todos los correos notificados
+  createdAt      DateTime     @default(now())
+
+  solicitante User @relation(fields: [solicitanteId], references: [id])
+}
+
+// NextAuth models
+model Account {
+  id                String  @id @default(cuid())
+  userId            Int
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       Int
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model MapeoNombre {
+  id          Int    @id @default(autoincrement())
+  nombreWord  String @unique  // Nombre tal como aparece en el .docx
+  usuarioId   String          // ID del usuario en la BD
+  creadoEn    DateTime @default(now())
+}
+
+enum Rol {
+  TITULAR
+  ASISTENTE
+  ADMIN
+}
+
+enum TipoPermiso {
+  AUSENCIA
+  TARDE_TEMPRANO
+}
+
+enum TipoReceptor {
+  VICE_RECTOR
+  RECURSOS_HUMANOS
+  JEFATURA
+}

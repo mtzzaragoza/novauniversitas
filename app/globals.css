@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+:root {
+  --nova-blue: #1e3a5f;
+  --nova-blue-light: #2d5a8e;
+  --nova-accent: #e8f0fe;
+}
+
+* { box-sizing: border-box; }
+body { background: #f1f5f9; color: #1e293b; }

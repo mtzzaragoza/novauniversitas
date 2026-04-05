@@ -1,0 +1,5 @@
+none_modules/
+.next/
+.env
+.env.production
+*.log
